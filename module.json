@@ -1,0 +1,12 @@
+{
+  "id": "song-buffs",
+  "title": "Song Buffs (Spotify)",
+  "description": "Watches what a Spotify account is playing and applies matching buffs to the player characters while the song plays. Includes starter songs for Pathfinder 1e.",
+  "version": "0.2.0",
+  "compatibility": { "minimum": "13" },
+  "url": "https://github.com/The-Jynxed/foundry-song-buffs",
+  "manifest": "https://github.com/The-Jynxed/foundry-song-buffs/releases/latest/download/module.json",
+  "download": "https://github.com/The-Jynxed/foundry-song-buffs/releases/download/v0.2.0/song-buffs.zip",
+  "esmodules": ["scripts/main.js"],
+  "styles": ["styles/song-buffs.css"]
+}

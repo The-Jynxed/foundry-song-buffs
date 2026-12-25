@@ -1,0 +1,14 @@
+.song-buffs .window-content { overflow-y: auto; }
+.song-buffs .bar { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.song-buffs .bar input, .song-buffs .now { flex: 1; min-width: 0; }
+.song-buffs .bar button { flex: 0 0 auto; width: auto; }
+.song-buffs code { user-select: all; }
+.song-buffs td { padding: 6px; vertical-align: middle; }
+.song-buffs td input + input { margin-top: 4px; }
+.song-buffs .drop { border: 1px dashed currentColor; min-width: 150px; }
+.song-buffs .drop img { width: 28px; height: 28px; vertical-align: middle; border: 0; }
+.song-buffs .controls { white-space: nowrap; }
+.song-buffs .controls button { display: inline-block; width: 32px; }
+.song-buffs tr.active { box-shadow: inset 4px 0 0 #c837ab; }
+.song-buffs-card { display: flex; gap: 8px; align-items: center; }
+.song-buffs-card img { width: 48px; height: 48px; border: 0; }
