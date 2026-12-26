@@ -28,8 +28,48 @@ export async function addStarterSongs(songs, save) {
   return missing.length;
 }
 
+/** Build the page where the GM picks the main characters. */
+export function makePartyApp({ engine }) {
+  return class SongBuffsParty extends foundry.applications.api.ApplicationV2 {
+    static DEFAULT_OPTIONS = {
+      id: "song-buffs-party", classes: ["song-buffs"], tag: "div",
+      window: { title: "Song Buffs: Main Characters", icon: "fa-solid fa-users", resizable: true },
+      position: { width: 460, height: 560 },
+      actions: {
+        saveParty: async function () {
+          try {
+            const party = [...this.element.querySelectorAll("[name=party]:checked")].map(box => box.value);
+            await game.settings.set(ID, "party", party);
+            await game.settings.set(ID, "partyMode", "chosen");
+            this.close();
+            await engine.refreshParty();
+            ui.notifications.info(`Songs now buff ${party.length} main character${party.length === 1 ? "" : "s"}.`);
+          } catch (error) { console.error(`${ID} |`, error); ui.notifications.error(error.message); }
+        }
+      }
+    };
+
+    async _renderHTML() {
+      const party = game.settings.get(ID, "party");
+      const players = [...game.users].filter(u => !u.isGM);
+      const rows = [...game.actors].filter(a => a.hasPlayerOwner || party.includes(a.id))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(a => {
+          const owners = players.filter(u => a.testUserPermission(u, "OWNER")).map(u => u.name).join(", ");
+          return `<label class="pick"><input type="checkbox" name="party" value="${esc(a.id)}" ${party.includes(a.id) ? "checked" : ""}>
+            <img src="${esc(a.img)}" alt=""><span>${esc(a.name)}</span><small>${esc(owners)}</small></label>`;
+        });
+      return `<p>Tick the main characters. Songs will buff only them, not familiars, summons or storage.</p>
+        ${rows.join("") || "<p>No player owns a character yet.</p>"}
+        <div class="bar save"><button type="button" data-action="saveParty">Save</button></div>`;
+    }
+
+    _replaceHTML(result, content) { content.innerHTML = result; }
+  };
+}
+
 /** Build the GM window class. Deferred so Foundry's globals exist. */
-export function makeApp({ spotify, engine, status, refreshNow }) {
+export function makeApp({ spotify, engine, status, refreshNow, openParty }) {
   const songs = () => foundry.utils.deepClone(game.settings.get(ID, "songs"));
   const save = list => game.settings.set(ID, "songs", list);
   const attempt = fn => async function (event, target) {
@@ -76,6 +116,7 @@ export function makeApp({ spotify, engine, status, refreshNow }) {
         remove: attempt((event, target) => save(songs().filter(s => s.id !== rowId(target)))),
         play: attempt((event, target) => engine.play(songs().find(s => s.id === rowId(target)))),
         clear: attempt(() => engine.clear()),
+        party: () => openParty(),
         openItem: attempt(async (event, target) => {
           const item = await fromUuid(songs().find(s => s.id === rowId(target)).item);
           if (!item) throw new Error("That item no longer exists.");
@@ -112,6 +153,7 @@ export function makeApp({ spotify, engine, status, refreshNow }) {
         <div class="bar"><button type="button" data-action="addPlaying">Add playing song</button>
         <button type="button" data-action="addBlank">Add by title</button>
         ${game.system.id === "pf1" ? `<button type="button" data-action="starter">Add starter songs</button>` : ""}
+        <button type="button" data-action="party">Main characters</button>
         <button type="button" data-action="clear">Clear buffs now</button></div>`;
     }
 

@@ -38,6 +38,10 @@ If the hosting account isn't the one that owns the app, add it under the app's U
 
 The play button on a row applies that buff without Spotify. It stays until Spotify's song changes or you clear it, so it also works as a backup.
 
+## Main characters
+
+By default a song buffs every character a player owns, including familiars, summons and storage. To limit it, choose **Main characters** in the Song Buffs window, tick the player characters and save. Songs marked for whoever's turn it is then only work on those characters too.
+
 ## Good to know
 
 - The GM must have the world open in the connected browser. Songs are checked every 3 seconds.

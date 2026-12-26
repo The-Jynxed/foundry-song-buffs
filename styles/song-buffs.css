@@ -12,3 +12,8 @@
 .song-buffs tr.active { box-shadow: inset 4px 0 0 #c837ab; }
 .song-buffs-card { display: flex; gap: 8px; align-items: center; }
 .song-buffs-card img { width: 48px; height: 48px; border: 0; }
+.song-buffs .pick { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+.song-buffs .pick img { width: 32px; height: 32px; object-fit: cover; border: 0; }
+.song-buffs .pick span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-buffs .save { position: sticky; bottom: 0; }
+.song-buffs .save button { flex: 1; }

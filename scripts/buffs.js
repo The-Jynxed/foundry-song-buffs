@@ -18,11 +18,13 @@ const applied = actor => ({
 });
 
 /** Who a song affects at the moment it starts. */
-export function targetsFor(song, partyMode) {
+export function targetsFor(song, partyMode, party = []) {
+  const chosen = partyMode === "chosen";
   if (song.scope === "turn") {
     const actor = game.combat?.combatant?.actor;
-    return actor?.hasPlayerOwner ? [actor] : [];
+    return actor && (chosen ? party.includes(actor.id) : actor.hasPlayerOwner) ? [actor] : [];
   }
+  if (chosen) return [...game.actors].filter(a => party.includes(a.id));
   if (partyMode === "assigned") return uniqueActors([...game.users].filter(u => !u.isGM).map(u => u.character));
   return [...game.actors].filter(a => a.hasPlayerOwner);
 }
@@ -46,13 +48,39 @@ export function buffData(item, song) {
   return { ActiveEffect: effects.map(e => prepare(e, { disabled: false, origin: item.uuid })), Item: [] };
 }
 
+/** Take off song buffs (sparing one song's, if given) and put new ones on, for everyone at once where Foundry can. */
+async function swapBuffs(targets = [], data = {}, exceptSong) {
+  const removals = actor => Object.entries(applied(actor))
+    .map(([type, docs]) => [type, docs.filter(d => songOf(d) !== exceptSong).map(d => d.id)]).filter(([, ids]) => ids.length);
+  const additions = Object.entries(data).filter(([, docs]) => docs.length);
+  const actors = uniqueActors([...allActors(), ...targets]);
+  const batch = globalThis.foundry?.documents?.modifyBatch; // Foundry 14+
+  if (batch) {
+    const operations = [
+      ...actors.flatMap(parent => removals(parent).map(([documentName, ids]) => ({ action: "delete", documentName, ids, parent }))),
+      ...targets.flatMap(parent => additions.map(([documentName, docs]) => ({ action: "create", documentName, data: structuredClone(docs), parent })))
+    ];
+    if (!operations.length) return;
+    try { return void await batch(operations); }
+    // One bad character cancels the whole batch, so give the others their buff separately.
+    catch (error) { console.warn(`${ID} | Changing everyone at once failed, trying one by one`, error); }
+  }
+  const results = await Promise.allSettled(actors.map(async actor => {
+    for (const [type, ids] of removals(actor)) await actor.deleteEmbeddedDocuments(type, ids);
+    if (targets.includes(actor)) for (const [type, docs] of additions) await actor.createEmbeddedDocuments(type, docs);
+  }));
+  const failed = results.find(r => r.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
 /** Decides when buffs change, and changes them. */
 export class Engine {
   #queue = Promise.resolve();
   #track;            // undefined until first reading, then track id or null
+  #fresh = true;
   #last = null;      // last track that was heard: { id, progress, targets }
 
-  /** @param options {{songs(): object[], partyMode(): string, keepOnPause(): boolean, announce(song, item, targets, track), warn(message)}} */
+  /** @param options {{songs(): object[], partyMode(): string, party(): string[], keepOnPause(): boolean, announce(song, item, targets, track), warn(message)}} */
   constructor(options) { this.options = options; this.current = null; }
 
   /** Run changes one at a time so a poll and a button press cannot interleave. */
@@ -66,10 +94,22 @@ export class Engine {
   update(track) { return this.#enqueue(() => this.#update(track)); }
   play(song) { return this.#enqueue(() => this.#activate(song)); }
   clear() { return this.#enqueue(() => this.#remove()); }
+  /** Move the current whole-party song onto the party as it is now. */
+  refreshParty() {
+    return this.#enqueue(async () => {
+      if (this.current?.scope !== "party") return;
+      const targets = await this.#activate(this.current, { targets: this.#targets(this.current) });
+      if (this.#last && this.#track) this.#last.targets = targets;
+    });
+  }
+
+  #targets(song) { return targetsFor(song, this.options.partyMode(), this.options.party?.()); }
 
   async #update(track) {
     if (track && !track.playing && this.options.keepOnPause() && track.id === this.#track) return;
-    const first = this.#track === undefined;
+    // Only the first try after a reload may adopt buffs; a retry must finish the job.
+    const first = this.#fresh;
+    this.#fresh = false;
     const id = track?.playing ? track.id : null;
     const same = id !== null && this.#last?.id === id;
     // Picking the same song again counts as a fresh start.
@@ -105,20 +145,19 @@ export class Engine {
         return holders;
       }
     }
-    targets ??= targetsFor(song, this.options.partyMode());
-    await this.#remove();
+    targets ??= this.#targets(song);
     if (!item) {
+      await this.#remove();
       this.options.warn(`"${song.title}" has no buff item, or its item was deleted.`);
       return [];
     }
     const data = buffData(item, song);
     if (!data.ActiveEffect.length && !data.Item.length) this.options.warn(`"${item.name}" has no effects on it, so "${song.title}" does nothing.`);
     if (!targets.length) this.options.warn(song.scope === "turn"
-      ? `"${song.title}" buffs whoever's turn it is, but it isn't a player's turn.`
+      ? `"${song.title}" buffs whoever's turn it is, but it isn't a player character's turn.`
       : `"${song.title}" found no player characters to buff.`);
-    for (const actor of targets) {
-      for (const [type, docs] of Object.entries(data)) if (docs.length) await actor.createEmbeddedDocuments(type, docs);
-    }
+    this.current = null;
+    await swapBuffs(targets, data);
     this.current = song;
     if (targets.length && !resumed) this.options.announce(song, item, targets, track);
     return targets;
@@ -126,12 +165,7 @@ export class Engine {
 
   /** Remove song buffs, optionally sparing one song's. */
   async #remove(exceptSong) {
-    for (const actor of allActors()) {
-      for (const [type, docs] of Object.entries(applied(actor))) {
-        const ids = docs.filter(d => songOf(d) !== exceptSong).map(d => d.id);
-        if (ids.length) await actor.deleteEmbeddedDocuments(type, ids);
-      }
-    }
+    await swapBuffs([], {}, exceptSong);
     this.current = null;
   }
 }

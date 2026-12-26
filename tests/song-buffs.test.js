@@ -8,7 +8,7 @@ import { Spotify, NotConnected } from "../scripts/spotify.js";
 
 let next = 0;
 function actor(name, hasPlayerOwner = true) {
-  const a = { name, uuid: `Actor.${name}`, hasPlayerOwner, effects: [], items: [] };
+  const a = { id: name, name, uuid: `Actor.${name}`, hasPlayerOwner, effects: [], items: [] };
   const key = { ActiveEffect: "effects", Item: "items" };
   a.createEmbeddedDocuments = async (t, docs) => { a[key[t]].push(...docs.map(d => ({ ...structuredClone(d), id: `d${++next}` }))); };
   a.deleteEmbeddedDocuments = async (t, ids) => { a[key[t]] = a[key[t]].filter(d => !ids.includes(d.id)); };
@@ -93,6 +93,51 @@ test("turn song on an enemy's turn buffs nobody and warns", async () => {
   await engine.update(at("t2"));
   assert.deepEqual(names(demon), []);
   assert.equal(log.warned.length, 1);
+});
+
+test("chosen party: only picked characters, for party and turn songs", async () => {
+  let party = ["Mira"];
+  const { rumi, mira, engine, log } = world({ partyMode: () => "chosen", party: () => party });
+  await engine.update(at("t1"));
+  assert.deepEqual([names(rumi), names(mira)], [[], ["Golden Glow"]]);
+  party = ["Rumi"];
+  await engine.refreshParty();
+  assert.deepEqual([names(rumi), names(mira)], [["Golden Glow"], []]);
+  await engine.update(at("t1", 1000, false));
+  await engine.update(at("t1", 2000));
+  assert.deepEqual([names(rumi), names(mira)], [["Golden Glow"], []]);
+  assert.equal(log.announced.length, 1);
+  turn(mira);
+  await engine.update(at("t2"));
+  assert.deepEqual([names(rumi), names(mira)], [[], []]);
+  turn(rumi);
+  await engine.update(at("t2", 500));
+  await engine.play({ id: "s2", title: "Takedown", item: "down", scope: "turn" });
+  assert.deepEqual(names(rumi), ["Takedown"]);
+});
+
+test("Foundry 14: one batch swaps everyone, and a refused batch falls back", async t => {
+  t.after(() => { delete globalThis.foundry; });
+  const { rumi, mira, engine } = world({ partyMode: () => "owned" });
+  const batches = [];
+  let refuse = false;
+  globalThis.foundry = { documents: { modifyBatch: async operations => {
+    if (refuse) throw new Error("refused");
+    batches.push(operations.map(o => `${o.action} ${o.parent.name}`));
+    for (const o of operations) {
+      if (o.action === "delete") await o.parent.deleteEmbeddedDocuments(o.documentName, o.ids);
+      else await o.parent.createEmbeddedDocuments(o.documentName, o.data);
+    }
+  } } };
+  await engine.update(at("t1"));
+  await engine.play({ id: "s3", title: "Takedown", item: "down", scope: "party" });
+  assert.deepEqual(batches, [["create Rumi", "create Mira"], ["delete Rumi", "delete Mira", "create Rumi", "create Mira"]]);
+  assert.deepEqual([names(rumi), names(mira)], [["Takedown"], ["Takedown"]]);
+  refuse = true;
+  await engine.play({ id: "s1", title: "Golden", item: "gold", scope: "party" });
+  assert.deepEqual([names(rumi), names(mira)], [["Golden Glow"], ["Golden Glow"]]);
+  await engine.clear();
+  assert.deepEqual([names(rumi), names(mira)], [[], []]);
 });
 
 test("keepOnPause holds buffs", async () => {

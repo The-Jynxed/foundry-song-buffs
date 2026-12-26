@@ -1,7 +1,7 @@
 import { ID, Engine } from "./buffs.js";
 import { Spotify, NotConnected } from "./spotify.js";
 import { readPlayback } from "./match.js";
-import { esc, makeApp } from "./app.js";
+import { esc, makeApp, makePartyApp } from "./app.js";
 
 const POLL_MS = 3000;
 const status = { track: null, text: "Checking Spotify..." };
@@ -15,6 +15,7 @@ const spotify = new Spotify({
 const engine = new Engine({
   songs: () => game.settings.get(ID, "songs"),
   partyMode: () => game.settings.get(ID, "partyMode"),
+  party: () => game.settings.get(ID, "party"),
   keepOnPause: () => game.settings.get(ID, "keepOnPause"),
   warn: message => ui.notifications.warn(`Song Buffs: ${message}`),
   announce: (song, item, targets, track) => {
@@ -35,13 +36,18 @@ Hooks.once("init", () => {
   register("songs", { scope: "world", config: false, type: Array, default: [] });
   register("partyMode", {
     name: "Who counts as the party", scope: "world", config: true, type: String, default: "owned",
-    hint: "Used by songs set to Whole party.",
-    choices: { owned: "Every actor a player owns, including companions", assigned: "Only each player's assigned character" }
+    hint: "Who songs can buff. Pick the main characters with the Choose main characters button.",
+    choices: { owned: "Every actor a player owns, including companions", assigned: "Only each player's assigned character", chosen: "Only the main characters the GM picked" }
   });
+  register("party", { scope: "world", config: false, type: Array, default: [] });
   register("keepOnPause", { name: "Keep buffs while paused", scope: "world", config: true, type: Boolean, default: false });
   register("announce", { name: "Announce songs in chat", scope: "world", config: true, type: Boolean, default: true });
 
-  const App = makeApp({ spotify, engine, status, refreshNow: () => tick() });
+  const PartyApp = makePartyApp({ engine });
+  const App = makeApp({ spotify, engine, status, refreshNow: () => tick(), openParty: () => new PartyApp().render({ force: true }) });
+  game.settings.registerMenu(ID, "partyMenu", {
+    name: "Main characters", label: "Choose main characters", icon: "fa-solid fa-users", restricted: true, type: PartyApp
+  });
   game.settings.registerMenu(ID, "menu", {
     name: "Songs and Spotify", label: "Open Song Buffs", icon: "fa-solid fa-music", restricted: true,
     type: class extends App { constructor(options) { super(options); app = this; } }
