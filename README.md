@@ -22,7 +22,7 @@ If the hosting account isn't the one that owns the app, add it under the app's U
 
 ## Pathfinder 1e starter songs
 
-**Add starter songs** in the Song Buffs window makes 44 songs with ready-made buffs, in an item folder called Song Buffs. Edit any of them like a normal buff. Pressing it again only adds what's missing and keeps your edits.
+**Add starter songs** in the Song Buffs window makes 60 songs with ready-made buffs, in an item folder called Song Buffs. Edit any of them like a normal buff. Pressing it again only adds what's missing and keeps your edits.
 
 - Most bonuses follow Inspire Courage: +1, then +2 at level 5, +3 at 11 and +4 at 17.
 - Songs marked Solo buff whoever's turn it is, a step stronger.
@@ -34,7 +34,7 @@ If the hosting account isn't the one that owns the app, add it under the app's U
 1. Make an Item for each buff. For most systems (D&D 5e included), add Active Effects to it. In Pathfinder 2e or Starfinder 2e, use an item of type Effect. In Pathfinder 1e, use a Buff item.
 2. Play a song on Spotify and choose **Add playing song**, or **Add by title**.
 3. Drag the Item onto the song's row.
-4. Choose who gets it: **Whole party**, or **Whoever's turn it is** when the song starts.
+4. Choose who gets it: **Whole party**, **Whoever's turn it is** when the song starts, or **Only certain names**. That last one buffs players' characters and friendly tokens in the active scene whose name contains what you type, such as `skeleton`.
 
 The play button on a row applies that buff without Spotify. It stays until Spotify's song changes or you clear it, so it also works as a backup.
 

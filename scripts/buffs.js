@@ -9,7 +9,19 @@ const uniqueActors = list => [...new Map(list.filter(Boolean).map(a => [a.uuid, 
 
 /** Every actor that could be holding a song buff. */
 function allActors() {
-  return uniqueActors([...game.actors, ...[...game.combats].flatMap(c => [...c.combatants].map(x => x.actor))]);
+  // Unlinked tokens keep their own copy of the actor. Checking stored data avoids building every one of them.
+  const tokens = [...(game.scenes ?? [])].flatMap(s => [...s.tokens])
+    .filter(t => !t.actorLink && t.delta?._source?.items?.concat(t.delta._source.effects ?? []).some(songOf));
+  return uniqueActors([...game.actors, ...[...game.combats].flatMap(c => [...c.combatants].map(x => x.actor)), ...tokens.map(t => t.actor)]);
+}
+
+/** Players' characters and friendly tokens in the active scene whose name contains one of the given names. */
+function actorsNamed(names) {
+  const wanted = String(names ?? "").split(",").map(n => n.trim().toLowerCase()).filter(Boolean);
+  const hit = name => wanted.some(n => String(name ?? "").toLowerCase().includes(n));
+  const tokens = [...(game.scenes?.active?.tokens ?? [])]
+    .filter(t => (t.disposition === 1 || t.actor?.hasPlayerOwner) && (hit(t.name) || hit(t.actor?.name)));
+  return uniqueActors([...[...game.actors].filter(a => a.hasPlayerOwner && hit(a.name)), ...tokens.map(t => t.actor)]);
 }
 
 const applied = actor => ({
@@ -24,6 +36,7 @@ export function targetsFor(song, partyMode, party = []) {
     const actor = game.combat?.combatant?.actor;
     return actor && (chosen ? party.includes(actor.id) : actor.hasPlayerOwner) ? [actor] : [];
   }
+  if (song.scope === "named") return actorsNamed(song.names);
   if (chosen) return [...game.actors].filter(a => party.includes(a.id));
   if (partyMode === "assigned") return uniqueActors([...game.users].filter(u => !u.isGM).map(u => u.character));
   return [...game.actors].filter(a => a.hasPlayerOwner);
@@ -155,6 +168,7 @@ export class Engine {
     if (!data.ActiveEffect.length && !data.Item.length) this.options.warn(`"${item.name}" has no effects on it, so "${song.title}" does nothing.`);
     if (!targets.length) this.options.warn(song.scope === "turn"
       ? `"${song.title}" buffs whoever's turn it is, but it isn't a player character's turn.`
+      : song.scope === "named" ? `"${song.title}" found nobody friendly named "${song.names ?? ""}".`
       : `"${song.title}" found no player characters to buff.`);
     this.current = null;
     await swapBuffs(targets, data);

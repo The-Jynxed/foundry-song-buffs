@@ -23,7 +23,7 @@ export async function addStarterSongs(songs, save) {
     for (const item of items) made.set(item.flags[ID].preset, item.uuid);
   }
   await save([...songs, ...missing.map(p => ({
-    id: foundry.utils.randomID(), trackId: null, title: p.title, artist: p.artist, scope: p.scope, item: made.get(p.key) ?? null
+    id: foundry.utils.randomID(), trackId: null, title: p.title, artist: p.artist, scope: p.scope, names: p.names, item: made.get(p.key) ?? null
   }))]);
   return missing.length;
 }
@@ -134,7 +134,9 @@ export function makeApp({ spotify, engine, status, refreshNow, openParty }) {
           <td class="drop">${item ? `<a data-action="openItem"><img src="${esc(item.img)}" alt=""> ${esc(item.name)}</a>` : s.item ? "Item deleted. Drop a new one" : "Drop an item here"}</td>
           <td><select data-field="scope" aria-label="Who gets the buff">
             <option value="party" ${s.scope === "party" ? "selected" : ""}>Whole party</option>
-            <option value="turn" ${s.scope === "turn" ? "selected" : ""}>Whoever's turn it is</option></select></td>
+            <option value="turn" ${s.scope === "turn" ? "selected" : ""}>Whoever's turn it is</option>
+            <option value="named" ${s.scope === "named" ? "selected" : ""}>Only certain names</option></select>
+            ${s.scope === "named" ? `<input type="text" data-field="names" value="${esc(s.names)}" placeholder="Names, with commas" aria-label="Names that get the buff">` : ""}</td>
           <td class="controls"><button type="button" data-action="play" title="Apply now, without Spotify" aria-label="Apply now"><i class="fa-solid fa-play"></i></button>
               <button type="button" data-action="remove" title="Remove from list" aria-label="Remove from list"><i class="fa-solid fa-trash"></i></button></td></tr>`;
       }));
@@ -167,13 +169,14 @@ export function makeApp({ spotify, engine, status, refreshNow, openParty }) {
         Object.assign(list.find(s => s.id === id), changes);
         await save(list);
       };
-      root.addEventListener("change", event => {
+      root.addEventListener("change", async event => {
         const { field } = event.target.dataset;
         if (!field) return;
         const changes = { [field]: event.target.value };
         // A retyped title names a different song, so stop matching the old track.
-        if (field !== "scope") changes.trackId = null;
-        edit(rowId(event.target), changes);
+        if (field === "title" || field === "artist") changes.trackId = null;
+        await edit(rowId(event.target), changes);
+        if (field === "scope") this.render(); // shows or hides the names box
       });
       root.addEventListener("dragover", event => { if (event.target.closest(".drop")) event.preventDefault(); });
       root.addEventListener("drop", async event => {

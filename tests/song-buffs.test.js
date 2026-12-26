@@ -140,6 +140,33 @@ test("Foundry 14: one batch swaps everyone, and a refused batch falls back", asy
   assert.deepEqual([names(rumi), names(mira)], [[], []]);
 });
 
+test("named song: friendly matches only, including unlinked tokens, and comes off again", async () => {
+  const { rumi, mira, demon, engine, log } = world();
+  const token = (name, disposition) => {
+    const a = actor(name, false);
+    return { name, disposition, actorLink: false, actor: a, delta: { get _source() { return { items: a.items, effects: a.effects }; } } };
+  };
+  const friend = token("Skeleton Archer", 1), foe = token("Skeleton Lord", -1);
+  const scene = { tokens: [friend, foe] };
+  game.scenes = Object.assign([scene], { active: scene });
+  await engine.play({ id: "s4", title: "Spooky", item: "down", scope: "named", names: "skelet, MIRA" });
+  assert.deepEqual([rumi, mira, demon, friend.actor, foe.actor].map(a => names(a).length), [0, 1, 0, 1, 0]);
+  await engine.clear();
+  assert.deepEqual([names(mira), names(friend.actor)], [[], []]);
+  await engine.play({ id: "s5", title: "Nobody", item: "down", scope: "named", names: "" });
+  assert.equal(log.warned.length, 1);
+});
+
+test("starter songs are unique and well formed", async () => {
+  const { PRESETS } = await import("../scripts/presets-pf1.js");
+  assert.equal(new Set(PRESETS.map(p => p.key)).size, PRESETS.length);
+  for (const p of PRESETS) {
+    assert.ok(["party", "turn", "named"].includes(p.scope), p.title);
+    assert.equal(!!p.names, p.scope === "named", p.title);
+    assert.ok(p.item.system.changes.length + p.item.system.contextNotes.length, p.title);
+  }
+});
+
 test("keepOnPause holds buffs", async () => {
   const { rumi, engine } = world({ keepOnPause: () => true });
   await engine.update(at("t1"));

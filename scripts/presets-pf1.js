@@ -10,9 +10,10 @@ const FIENDS = "evil outsiders and undead";
 
 const holy = dice => ["effect", `+[[${dice}]] holy damage against ${FIENDS}`];
 const fear = n => ["allSavingThrows", `+[[${n}]] morale against fear`];
+const death = n => ["allSavingThrows", `+[[${n}]] against fear and death effects`];
 const charm = n => ["allSavingThrows", `+[[${n}]] morale against charm and compulsion`];
 
-/** [title, artist, buff name, icon, who, changes [formula, target, type], notes [target, text], rules text] */
+/** Who is "party", "turn", or "named:" and part of a name. [title, artist, buff name, icon, who, changes [formula, target, type], notes [target, text], rules text] */
 const rows = [
   // From the movie
   ["Golden", "HUNTR/X", "Golden Honmoon", "magic/light/explosion-star-glow-yellow", "party",
@@ -154,14 +155,65 @@ const rows = [
     `Solo. +4 morale to Charisma and ${UP1TEXT} morale bonus to all saves.`],
   ["I AM", "IVE", "Fly Like a Butterfly", "skills/movement/feet-winged-boots-glowing-yellow", "party",
     [["10", "skill.acrobatics", "enh"], ["2", "ac", "dodge"]], [],
-    "+10 enhancement to Acrobatics and +2 dodge to AC."]
+    "+10 enhancement to Acrobatics and +2 dodge to AC."],
+
+  // Rock, singalongs and the restless dead
+  ["Livin' On A Prayer", "Bon Jovi", "Halfway There", "magic/light/light-lantern-lit-white", "party",
+    [["@attributes.hd.total", "mhp", "untyped"], [UP, "will", "sacred"]], [],
+    `Gain extra hit points equal to your level, and ${UPTEXT} sacred on Will saves. The extra hit points leave when the song does.`],
+  ["Bohemian Rhapsody", "Queen", "Bohemian Rhapsody", "tools/instruments/megaphone", "party",
+    [["4", "chaSkills", "competence"], ["1", "dc", "luck"]], [],
+    "+4 competence to Charisma skills and +1 luck to save DCs."],
+  ["Welcome to the Black Parade", "My Chemical Romance", "The Black Parade", "magic/unholy/silhouette-robe-evil-glow", "party",
+    [[UP, "attack", "morale"]], [death(4)],
+    `We'll carry on. ${UPTEXT} morale bonus to attack, and +4 on saves against fear and death effects.`],
+  ["Believer", "Imagine Dragons", "Believer", "skills/melee/unarmed-punch-fist", "party",
+    [[UP, "damage", "morale"], ["2", "fort", "morale"]], [],
+    `${UPTEXT} morale bonus to damage and +2 morale to Fortitude saves.`],
+  ["Seven Nation Army", "The White Stripes", "Seven Nation Army", "skills/melee/weapons-crossed-swords-white-blue", "party",
+    [[UP, "attack", "competence"], ["4", "init", "competence"]], [],
+    `${UPTEXT} competence bonus to attack and +4 competence to initiative.`],
+  ["This Is War", "Thirty Seconds To Mars", "This Is War", "skills/melee/swords-triple-orange", "party",
+    [[UP, "attack", "morale"], ["2", "ac", "dodge"]], [],
+    `${UPTEXT} morale bonus to attack and +2 dodge to AC.`],
+  ["Legends Never Die", "", "Legends Never Die", "magic/life/ankh-gold-blue", "party",
+    [["@attributes.hd.total", "mhp", "untyped"], [UP, "allSavingThrows", "luck"]], [],
+    `Gain extra hit points equal to your level, and ${UPTEXT} luck on all saves. The extra hit points leave when the song does.`],
+  ["(Don't Fear) The Reaper", "Blue Öyster Cult", "Don't Fear the Reaper", "magic/death/undead-ghosts-trio-blue", "party",
+    [[UP, "will", "morale"]], [death(4)],
+    `${UPTEXT} morale bonus to Will saves, and +4 on saves against fear and death effects.`],
+  ["I Won't Back Down", "Tom Petty", "I Won't Back Down", "magic/defensive/shield-barrier-blue", "party",
+    [["4", "cmd", "morale"], [UP, "fort", "morale"]], [],
+    `+4 morale to CMD and ${UPTEXT} morale bonus to Fortitude saves.`],
+  ["My Demons", "STARSET", "My Demons", "creatures/unholy/demons-horned-glowing-pink", "turn",
+    [["4", "str", "morale"], [UP1, "will", "morale"]], [],
+    `Solo. +4 morale to Strength and ${UP1TEXT} morale bonus to Will saves.`],
+  ["Drunken Sailor", "", "Drunken Sailor", "skills/social/diplomacy-unity-alliance", "party",
+    [["4", "fort", "alchemical"], ["-2", "ref", "untyped"]], [],
+    "+4 alchemical bonus to Fortitude saves, but -2 on Reflex saves."],
+  ["Hero of Canton", "", "The Man They Call", "skills/melee/maneuver-greatsword-yellow", "turn",
+    [["4", "chaSkills", "competence"], [UP1, "attack", "luck"]], [],
+    `Solo. +4 competence to Charisma skills and ${UP1TEXT} luck bonus to attack.`],
+  ["Brains!", "Aurelio Voltaire", "Brains!", "magic/control/hypnosis-mesmerism-eye", "party",
+    [], [["allSavingThrows", "+[[4]] insight against mind-affecting effects"]],
+    "Keep yours. +4 insight on saves against mind-affecting effects."],
+  // The undead are immune to morale effects, so these use profane bonuses.
+  ["Living Dead Girl", "Rob Zombie", "Living Dead Girl", "magic/control/fear-fright-monster-grin-purple-blue", "turn",
+    [["4", "str", "profane"], ["4", "cha", "profane"], [UP1, "nac", "enh"], ["1", "dc", "profane"]], [],
+    `Solo. +4 profane to Strength and Charisma, ${UP1TEXT} enhancement to natural armor, and +1 profane to save DCs.`],
+  ["Spooky Scary Skeletons", "", "Spooky Scary Skeletons", "magic/death/hand-dirt-undead-zombie", "named:skelet",
+    [["4", "str", "profane"], [UP1, "attack", "profane"], [UP1, "nac", "enh"], ["10", "landSpeed", "enh"], ["4", "skill.intimidate", "profane"]], [],
+    `For friendly skeletons only. +4 profane to Strength and Intimidate, ${UP1TEXT} profane bonus to attack and enhancement to natural armor, and +10 ft. land speed.`],
+  ["Spooky, Scary Skeletons - Undead Tombstone Remix", "", "Spooky Scary Skeletons (Remix)", "magic/death/hand-dirt-undead-zombie", "named:skelet",
+    [["4", "str", "profane"], [UP1, "attack", "profane"], [UP1, "nac", "enh"], ["10", "landSpeed", "enh"], ["4", "skill.intimidate", "profane"]], [],
+    `For friendly skeletons only. +4 profane to Strength and Intimidate, ${UP1TEXT} profane bonus to attack and enhancement to natural armor, and +10 ft. land speed.`]
 ];
 
 /** Stable 8-character ids, as the system expects on changes. */
 const changeId = i => `songbf${String(i).padStart(2, "0")}`;
 
-export const PRESETS = rows.map(([title, artist, name, icon, scope, changes, notes, text]) => ({
-  key: `${title}|${artist}`, title, artist, scope,
+export const PRESETS = rows.map(([title, artist, name, icon, who, changes, notes, text]) => ({
+  key: `${title}|${artist}`, title, artist, scope: who.split(":")[0], names: who.split(":")[1] ?? "",
   item: {
     name, type: "buff", img: `icons/${icon}.webp`,
     system: {

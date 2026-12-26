@@ -17,3 +17,4 @@
 .song-buffs .pick span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-buffs .save { position: sticky; bottom: 0; }
 .song-buffs .save button { flex: 1; }
+.song-buffs td select + input { margin-top: 4px; }
